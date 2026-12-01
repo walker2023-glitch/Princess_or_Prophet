@@ -10,6 +10,8 @@
 .card h2 { margin-top: 0; }
 .field { display: grid; gap: 7px; margin: 14px 0; color: #cce6db; font-weight: 700; }
 .field input, .field select { width: 100%; box-sizing: border-box; padding: 12px; border: 1px solid rgba(94, 234, 212, .3); border-radius: 10px; color: #effff8; background: #0b261d; font: inherit; }
+.checkbox { display: flex; align-items: center; gap: 8px; margin: 14px 0; color: #cce6db; font-weight: 700; }
+.checkbox input { width: auto; }
 .button { border: 0; border-radius: 10px; padding: 12px 16px; color: #062018; background: #5eead4; font-weight: 800; cursor: pointer; }
 .button.secondary { color: #effff8; border: 1px solid rgba(94,234,212,.35); background: transparent; }
 .button.gold { color: #241a00; background: #facc15; }
