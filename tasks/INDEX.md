@@ -8,6 +8,7 @@
 | T-004 | Add realtime classroom games | proposed | Dallas | T-003 |
 | T-005A | Build local classroom multiplayer simulation | in-progress | Dallas | T-003, T-004 |
 | T-006 | Build offline-first teacher content and classroom readiness | in-progress | Dallas | T-005A |
+| T-007 | Complete the offline classroom MVP | in-progress | Dallas | T-006 |
 
 Task states:
 

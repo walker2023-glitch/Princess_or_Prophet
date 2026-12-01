@@ -70,6 +70,8 @@ Goal: one teacher can run a live class.
 
 T-006 provides an offline rehearsal path before the production realtime backend: local quote-pack import/export, review gating, and local-room content selection. This path is useful without a backend but does not replace shared realtime persistence.
 
+T-007 extends that rehearsal path to multi-quote packs, local game settings, countdown behavior, and simulated students. Playwright coverage, reconnect handling, and stale-room cleanup remain before the offline slice is considered fully verified.
+
 AI may suggest themes, explanations, distractors, discussion questions, and suspicious quote warnings.
 
 AI may not publish or verify quotations automatically. Every AI-assisted item requires teacher review.

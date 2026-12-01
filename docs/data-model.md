@@ -123,4 +123,4 @@ Initial question types:
 
 ## Local quote-pack record
 
-The offline fallback stores a JSON record with `id`, `title`, `description`, `status`, `updatedAt`, a validated `quote`, and generated `drafts`. Each draft includes `reviewed`, `options`, and `correctAnswer`. The local adapter filters drafts by `reviewed` before a game is created. Import does not constitute teacher verification.
+The offline fallback stores a JSON record with `id`, `title`, `description`, `status`, `updatedAt`, and `quotes`. Each quote entry has an `id`, validated `quote`, and generated `drafts`; each draft includes `reviewed`, `options`, and `correctAnswer`. The local adapter filters drafts by `reviewed` before a game is created. Import does not constitute teacher verification. Readers normalize the previous T-006 one-quote record into one quote entry.

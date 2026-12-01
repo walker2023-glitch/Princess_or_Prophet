@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createGame, type GameSettings, type GameSummary } from "../../lib/data/game-repository";
-import { deleteLocalQuotePack, duplicateLocalQuotePack, exportQuotePackCsvTemplate, exportQuotePackJson, getLocalQuotePack, listQuotePacks, parseQuoteCsv, parseQuotePackJson, saveImportedLocalQuotePack, type LocalQuotePack, type QuotePackSummary } from "../../lib/data/quote-pack-repository";
+import { deleteLocalQuotePack, duplicateLocalQuotePack, exportQuotePackCsv, exportQuotePackCsvTemplate, exportQuotePackJson, getLocalQuotePack, listQuotePacks, parseQuoteCsv, parseQuotePackJson, saveImportedLocalQuotePack, type LocalQuotePack, type QuotePackSummary } from "../../lib/data/quote-pack-repository";
 import { isSupabaseConfigured, getSupabaseBrowserClient } from "../../lib/supabase/client";
 import styles from "./teacher.module.css";
 
@@ -12,7 +12,7 @@ export default function TeacherDashboard() {
   const [selectedPack, setSelectedPack] = useState("");
   const [game, setGame] = useState<GameSummary | null>(null);
   const [error, setError] = useState("");
-  const [pendingImport, setPendingImport] = useState<Pick<LocalQuotePack, "title" | "description" | "quote" | "drafts"> | null>(null);
+  const [pendingImport, setPendingImport] = useState<Pick<LocalQuotePack, "title" | "description" | "quotes"> | null>(null);
   const [settings, setSettings] = useState<GameSettings>({
     questionCount: 10,
     timeLimitSeconds: 15,
@@ -69,6 +69,12 @@ export default function TeacherDashboard() {
     if (pack) download(`${pack.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.json`, exportQuotePackJson(pack), "application/json");
   }
 
+  async function exportSelectedCsv() {
+    if (!selectedPack) return;
+    const pack = await getLocalQuotePack(selectedPack);
+    if (pack) download(`${pack.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.csv`, exportQuotePackCsv(pack), "text/csv");
+  }
+
   async function importFile(file: File) {
     try {
       const raw = await file.text();
@@ -110,9 +116,9 @@ export default function TeacherDashboard() {
         <div className={styles.panel}>
           <div className={styles.panelHeading}><div><p className={styles.kicker}>Your library</p><h2>Quote packs</h2></div><button type="button" onClick={() => void loadPacks()}>Refresh</button></div>
           {packs.length === 0 ? <p className={styles.empty}>No quote packs yet. Create your first one.</p> : <div className={styles.packList}>{packs.map((pack) => <button type="button" className={selectedPack === pack.id ? styles.packSelected : styles.pack} key={pack.id} onClick={() => setSelectedPack(pack.id)}><strong>{pack.title}</strong><span>{pack.quoteCount} quote · {pack.playableQuestionCount} playable questions</span><small>{pack.status} · updated {new Date(pack.updatedAt).toLocaleDateString()}</small></button>)}</div>}
-          {selectedPack && <div className={styles.actions}><Link href={`/teacher/quote-packs/${selectedPack}`}>Review/edit</Link><button type="button" onClick={() => void duplicateSelected()}>Duplicate</button><button type="button" onClick={() => void exportSelected()}>Export JSON</button><button type="button" onClick={() => void removeSelected()}>Delete</button></div>}
+          {selectedPack && <div className={styles.actions}><Link href={`/teacher/quote-packs/${selectedPack}`}>Review/edit</Link><button type="button" onClick={() => void duplicateSelected()}>Duplicate</button><button type="button" onClick={() => void exportSelected()}>Export JSON</button><button type="button" onClick={() => void exportSelectedCsv()}>Export CSV</button><button type="button" onClick={() => void removeSelected()}>Delete</button></div>}
           {!isSupabaseConfigured() && <div className={styles.actions}><label className={styles.importButton}>Import JSON/CSV<input type="file" accept=".json,.csv,application/json,text/csv" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void importFile(file); event.currentTarget.value = ""; }} /></label><button type="button" onClick={() => download("quote-pack-template.csv", exportQuotePackCsvTemplate(), "text/csv")}>CSV template</button></div>}
-          {pendingImport && <div className={styles.demo}><strong>Import preview: {pendingImport.title}</strong><p>{pendingImport.quote.text}</p><p>{pendingImport.quote.speakerName} · {pendingImport.quote.sourceTitle} · {pendingImport.drafts.length} draft questions</p><div className={styles.actions}><button type="button" onClick={() => void confirmImport()}>Save imported draft</button><button type="button" onClick={() => setPendingImport(null)}>Cancel</button></div></div>}
+          {pendingImport && <div className={styles.demo}><strong>Import preview: {pendingImport.title}</strong><p>{pendingImport.quotes.length} quote(s) · {pendingImport.quotes.reduce((count, entry) => count + entry.drafts.length, 0)} draft questions</p><p>{pendingImport.quotes.slice(0, 3).map((entry) => entry.quote.speakerName).join(" · ")}</p><div className={styles.actions}><button type="button" onClick={() => void confirmImport()}>Save imported draft</button><button type="button" onClick={() => setPendingImport(null)}>Cancel</button></div></div>}
         </div>
 
         <div className={styles.panel}>

@@ -18,11 +18,23 @@ export type QuotePackInput = {
   description: string;
   quote: Quote;
   drafts: QuestionDraft[];
+  quotes?: LocalQuoteEntry[];
 };
 
 export type LocalQuotePack = QuotePackSummary & {
+  quotes: LocalQuoteEntry[];
+};
+
+export type LocalQuoteEntry = {
+  id: string;
   quote: Quote;
   drafts: QuestionDraft[];
+};
+
+export type LocalQuotePackInput = {
+  title: string;
+  description: string;
+  quotes: LocalQuoteEntry[];
 };
 
 const LOCAL_KEY = "prophets-or-princesses.quote-packs";
@@ -53,7 +65,14 @@ function readLocalRecords(): LocalQuotePack[] {
   const raw = window.localStorage.getItem(LOCAL_RECORDS_KEY);
   if (!raw) return [];
   try {
-    return JSON.parse(raw) as LocalQuotePack[];
+    const parsed = JSON.parse(raw) as Array<LocalQuotePack & { quote?: Quote; drafts?: QuestionDraft[] }>;
+    return parsed.map((pack) => {
+      if (Array.isArray(pack.quotes)) return pack;
+      if (pack.quote && pack.drafts) {
+        return { ...pack, quotes: [{ id: `${pack.id}-quote-1`, quote: pack.quote, drafts: pack.drafts }] };
+      }
+      return { ...pack, quotes: [] };
+    });
   } catch {
     return [];
   }
@@ -63,18 +82,17 @@ function writeLocalRecords(packs: LocalQuotePack[]) {
   window.localStorage.setItem(LOCAL_RECORDS_KEY, JSON.stringify(packs));
 }
 
-function summaryFor(input: { id: string; title: string; description: string; quote: Quote; drafts: QuestionDraft[]; updatedAt: string }): LocalQuotePack {
-  const playableQuestionCount = input.drafts.filter((draft) => draft.reviewed).length;
+function summaryFor(input: { id: string; title: string; description: string; quotes: LocalQuoteEntry[]; updatedAt: string }): LocalQuotePack {
+  const playableQuestionCount = input.quotes.reduce((count, entry) => count + entry.drafts.filter((draft) => draft.reviewed).length, 0);
   return {
     id: input.id,
     title: input.title,
     description: input.description,
-    status: playableQuestionCount === input.drafts.length && input.drafts.length > 0 ? "ready" : "draft",
-    quoteCount: 1,
+    status: playableQuestionCount > 0 && input.quotes.every((entry) => entry.drafts.length > 0 && entry.drafts.every((draft) => draft.reviewed)) ? "ready" : "draft",
+    quoteCount: input.quotes.length,
     playableQuestionCount,
     updatedAt: input.updatedAt,
-    quote: input.quote,
-    drafts: input.drafts
+    quotes: input.quotes
   };
 }
 
@@ -85,7 +103,7 @@ function writeLocal(packs: QuotePackSummary[]) {
 export async function listQuotePacks(): Promise<QuotePackSummary[]> {
   const client = getSupabaseBrowserClient();
   if (!client) {
-    return readLocalRecords().map(({ quote, drafts, ...summary }) => summary);
+    return readLocalRecords().map(({ quotes, ...summary }) => summary);
   }
 
   const { data, error } = await (client as any)
@@ -122,17 +140,17 @@ export async function saveQuotePack(input: QuotePackInput): Promise<QuotePackSum
 
   if (!client) {
     const now = new Date().toISOString();
+    const quotes = input.quotes ?? [{ id: "quote-1", quote: input.quote, drafts: input.drafts }];
     const pack = summaryFor({
       id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now()),
       title: input.title,
       description: input.description,
-      quote: input.quote,
-      drafts: input.drafts,
+      quotes,
       updatedAt: now
     });
     const records = readLocalRecords();
     writeLocalRecords([pack, ...records.filter((item) => item.id !== pack.id)]);
-    writeLocal(readLocalRecords().map(({ quote, drafts, ...summary }) => summary));
+    writeLocal(readLocalRecords().map(({ quotes, ...summary }) => summary));
     return pack;
   }
 
@@ -198,14 +216,14 @@ export async function getLocalQuotePack(id: string): Promise<LocalQuotePack | nu
   return readLocalRecords().find((pack) => pack.id === id) ?? null;
 }
 
-export async function updateLocalQuotePack(id: string, input: Pick<QuotePackInput, "title" | "description" | "quote" | "drafts">): Promise<QuotePackSummary> {
+export async function updateLocalQuotePack(id: string, input: LocalQuotePackInput): Promise<QuotePackSummary> {
   if (getSupabaseBrowserClient()) throw new Error("Editing local quote packs is only available in demo mode.");
   const current = await getLocalQuotePack(id);
   if (!current) throw new Error("Quote pack was not found.");
-  const updated = summaryFor({ ...input, id, updatedAt: new Date().toISOString() });
+  const updated = summaryFor({ id, title: input.title, description: input.description, quotes: input.quotes, updatedAt: new Date().toISOString() });
   const records = readLocalRecords().map((pack) => (pack.id === id ? updated : pack));
   writeLocalRecords(records);
-  writeLocal(records.map(({ quote, drafts, ...summary }) => summary));
+  writeLocal(records.map(({ quotes, ...summary }) => summary));
   return updated;
 }
 
@@ -218,11 +236,11 @@ export async function duplicateLocalQuotePack(id: string): Promise<QuotePackSumm
     id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now()),
     title: `${current.title} (Copy)`,
     updatedAt: new Date().toISOString(),
-    drafts: current.drafts.map((draft) => ({ ...draft }))
+    quotes: current.quotes.map((entry) => ({ ...entry, id: `${entry.id}-copy`, drafts: entry.drafts.map((draft) => ({ ...draft })) }))
   });
   const records = readLocalRecords();
   writeLocalRecords([copy, ...records]);
-  writeLocal([copy, ...records].map(({ quote, drafts, ...summary }) => summary));
+  writeLocal([copy, ...records].map(({ quotes, ...summary }) => summary));
   return copy;
 }
 
@@ -230,11 +248,17 @@ export async function deleteLocalQuotePack(id: string): Promise<void> {
   if (getSupabaseBrowserClient()) throw new Error("Deleting local quote packs is only available in demo mode.");
   const records = readLocalRecords().filter((pack) => pack.id !== id);
   writeLocalRecords(records);
-  writeLocal(records.map(({ quote, drafts, ...summary }) => summary));
+  writeLocal(records.map(({ quotes, ...summary }) => summary));
 }
 
-export async function saveImportedLocalQuotePack(pack: Pick<LocalQuotePack, "title" | "description" | "quote" | "drafts">): Promise<QuotePackSummary> {
-  return saveQuotePack(pack);
+export async function saveImportedLocalQuotePack(pack: LocalQuotePackInput): Promise<QuotePackSummary> {
+  const client = getSupabaseBrowserClient();
+  if (client) throw new Error("Importing local quote packs is only available in demo mode.");
+  const record = summaryFor({ ...pack, id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now()), updatedAt: new Date().toISOString() });
+  const records = readLocalRecords();
+  writeLocalRecords([record, ...records]);
+  writeLocal([record, ...records].map(({ quotes, ...summary }) => summary));
+  return record;
 }
 
 export function exportQuotePackJson(pack: LocalQuotePack): string {
@@ -245,19 +269,30 @@ export function exportQuotePackCsvTemplate(): string {
   return "text,speakerName,speakerCategory,year,sourceTitle,sourceType,sourceUrl,explanation,theme,alternativeSpeakers,alternativeSources,alternativeQuotes\n";
 }
 
-export function parseQuotePackJson(raw: string): Pick<LocalQuotePack, "title" | "description" | "quote" | "drafts"> {
+function csvEscape(value: string | number): string {
+  const text = String(value);
+  return /[,"\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+export function exportQuotePackCsv(pack: LocalQuotePack): string {
+  const header = exportQuotePackCsvTemplate().trimEnd();
+  const rows = pack.quotes.map((entry) => [entry.quote.text, entry.quote.speakerName, entry.quote.speakerCategory, entry.quote.year, entry.quote.sourceTitle, entry.quote.sourceType, entry.quote.sourceUrl, entry.quote.explanation, entry.quote.theme, entry.quote.alternativeSpeakers.join("|"), entry.quote.alternativeSources.join("|"), entry.quote.alternativeQuotes.join("|")].map(csvEscape).join(","));
+  return [header, ...rows].join("\n") + "\n";
+}
+
+export function parseQuotePackJson(raw: string): LocalQuotePackInput {
   const value: unknown = JSON.parse(raw);
   if (!value || typeof value !== "object") throw new Error("The file must contain a quote-pack object.");
   const record = value as Record<string, unknown>;
-  const quoteResult = quoteSchema.safeParse(record.quote);
-  if (!quoteResult.success) throw new Error(`Invalid quote: ${quoteResult.error.issues[0]?.message ?? "check the fields"}`);
+  const legacyQuoteResult = quoteSchema.safeParse(record.quote);
   if (typeof record.title !== "string" || !record.title.trim()) throw new Error("The quote pack needs a title.");
-  if (!Array.isArray(record.drafts) || record.drafts.length === 0) throw new Error("The quote pack needs at least one question variation.");
-  const drafts = record.drafts as QuestionDraft[];
-  if (drafts.some((draft) => !draft.id || !draft.prompt || !Array.isArray(draft.options) || !draft.correctAnswer)) {
-    throw new Error("Every question variation needs an id, prompt, options, and correct answer.");
+  const entries = Array.isArray(record.quotes) ? record.quotes as LocalQuoteEntry[] : legacyQuoteResult.success && Array.isArray(record.drafts) ? [{ id: "quote-1", quote: legacyQuoteResult.data, drafts: record.drafts as QuestionDraft[] }] : [];
+  if (entries.length === 0) throw new Error("The quote pack needs at least one valid quote.");
+  for (const entry of entries) {
+    const quoteResult = quoteSchema.safeParse(entry.quote);
+    if (!quoteResult.success || !entry.id || !Array.isArray(entry.drafts) || entry.drafts.some((draft) => !draft.id || !draft.prompt || !Array.isArray(draft.options) || !draft.correctAnswer)) throw new Error("Every quote needs valid question variations.");
   }
-  return { title: record.title, description: typeof record.description === "string" ? record.description : "", quote: quoteResult.data, drafts };
+  return { title: record.title, description: typeof record.description === "string" ? record.description : "", quotes: entries };
 }
 
 function csvFields(line: string): string[] {
@@ -275,11 +310,12 @@ function csvFields(line: string): string[] {
   return fields;
 }
 
-export function parseQuoteCsv(raw: string): Pick<LocalQuotePack, "title" | "description" | "quote" | "drafts"> {
+export function parseQuoteCsv(raw: string): LocalQuotePackInput {
   const lines = raw.trim().split(/\r?\n/).filter(Boolean);
   if (lines.length < 2) throw new Error("CSV must include a header and at least one quote row.");
   const headers = csvFields(lines[0]);
-  const values = csvFields(lines[1]);
+  const entries: LocalQuoteEntry[] = lines.slice(1).map((line, lineIndex) => {
+  const values = csvFields(line);
   const row = Object.fromEntries(headers.map((header, index) => [header, values[index] ?? ""]));
   const quoteResult = quoteSchema.safeParse({
     text: row.text,
@@ -295,9 +331,10 @@ export function parseQuoteCsv(raw: string): Pick<LocalQuotePack, "title" | "desc
     alternativeSources: row.alternativeSources ? row.alternativeSources.split("|").filter(Boolean) : [],
     alternativeQuotes: row.alternativeQuotes ? row.alternativeQuotes.split("|").filter(Boolean) : []
   });
-  if (!quoteResult.success) throw new Error(`Invalid CSV quote: ${quoteResult.error.issues[0]?.message ?? "check the fields"}`);
-  const drafts = generateDraftsForImport(quoteResult.data);
-  return { title: row.title || `${quoteResult.data.speakerName} quote`, description: row.description ?? "Imported from CSV", quote: quoteResult.data, drafts };
+  if (!quoteResult.success) throw new Error(`Invalid CSV quote on row ${lineIndex + 2}: ${quoteResult.error.issues[0]?.message ?? "check the fields"}`);
+  return { id: `imported-quote-${lineIndex + 1}`, quote: quoteResult.data, drafts: generateDraftsForImport(quoteResult.data) };
+  });
+  return { title: "Imported quote pack", description: "Imported from CSV", quotes: entries };
 }
 
 function generateDraftsForImport(quote: Quote): QuestionDraft[] {
