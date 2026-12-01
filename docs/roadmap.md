@@ -68,6 +68,8 @@ Goal: one teacher can run a live class.
 
 ## Phase 5 — Optional AI assistance
 
+T-006 provides an offline rehearsal path before the production realtime backend: local quote-pack import/export, review gating, and local-room content selection. This path is useful without a backend but does not replace shared realtime persistence.
+
 AI may suggest themes, explanations, distractors, discussion questions, and suspicious quote warnings.
 
 AI may not publish or verify quotations automatically. Every AI-assisted item requires teacher review.

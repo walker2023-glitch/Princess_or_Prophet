@@ -6,6 +6,8 @@ Status: in progress
 
 The local classroom slice is being built without Supabase or another external backend. It will use a provider-neutral transport boundary and `BroadcastChannel` for compatible browser tabs. It is a testing prototype, not production multiplayer.
 
+T-006 adds offline-first content readiness on top of that local room. It does not change the security boundary: browser storage and BroadcastChannel remain development-only.
+
 T-003 and T-004 are merged into `main`. Their historical status documents remain in the repository; this document is the current implementation summary.
 
 ## Completed in this slice
@@ -18,6 +20,9 @@ T-003 and T-004 are merged into `main`. Their historical status documents remain
 - Confidence multiplier and points calculation.
 - Power-up eligibility rules.
 - Unit tests for quote validation, question generation, and scoring.
+- Full local quote-pack records with import/export and review gating.
+- Local teacher room selection of reviewed quote-pack questions.
+- Tests for local content parsing and answer-key withholding.
 
 ## Not yet connected
 
@@ -28,7 +33,8 @@ T-003 and T-004 are merged into `main`. Their historical status documents remain
 - Server-side authorization.
 - CI workflow.
 - Playwright browser tests.
+- Supabase-backed editing and shared persistence.
 
 ## Known implementation note
 
-The prototype currently keeps form state in the browser. The Save button confirms the review gate but does not persist data yet. Persistence is intentionally the next task after this local behavior is tested.
+The offline prototype persists content only in the current browser. It is suitable for rehearsal and development, not as a shared or secure classroom data store. T-006 still needs manual browser verification and future Playwright multi-context coverage.

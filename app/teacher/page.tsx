@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createGame, type GameSettings, type GameSummary } from "../../lib/data/game-repository";
-import { listQuotePacks, type QuotePackSummary } from "../../lib/data/quote-pack-repository";
+import { deleteLocalQuotePack, duplicateLocalQuotePack, exportQuotePackCsvTemplate, exportQuotePackJson, getLocalQuotePack, listQuotePacks, parseQuoteCsv, parseQuotePackJson, saveImportedLocalQuotePack, type QuotePackSummary } from "../../lib/data/quote-pack-repository";
 import { isSupabaseConfigured, getSupabaseBrowserClient } from "../../lib/supabase/client";
 import styles from "./teacher.module.css";
 
@@ -57,6 +57,37 @@ export default function TeacherDashboard() {
     window.location.reload();
   }
 
+  function download(filename: string, content: string, type: string) {
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    const link = document.createElement("a"); link.href = url; link.download = filename; link.click(); URL.revokeObjectURL(url);
+  }
+
+  async function exportSelected() {
+    if (!selectedPack) return;
+    const pack = await getLocalQuotePack(selectedPack);
+    if (pack) download(`${pack.title.replace(/[^a-z0-9]+/gi, "-").toLowerCase()}.json`, exportQuotePackJson(pack), "application/json");
+  }
+
+  async function importFile(file: File) {
+    try {
+      const raw = await file.text();
+      const parsed = file.name.toLowerCase().endsWith(".csv") ? parseQuoteCsv(raw) : parseQuotePackJson(raw);
+      await saveImportedLocalQuotePack(parsed);
+      await loadPacks();
+      setError("Imported a new draft pack. Review its generated questions before playing.");
+    } catch (importError) { setError(importError instanceof Error ? importError.message : "Could not import that file."); }
+  }
+
+  async function duplicateSelected() {
+    if (!selectedPack) return;
+    try { await duplicateLocalQuotePack(selectedPack); await loadPacks(); } catch (duplicateError) { setError(duplicateError instanceof Error ? duplicateError.message : "Could not duplicate pack."); }
+  }
+
+  async function removeSelected() {
+    if (!selectedPack || !window.confirm("Delete this local quote pack? This cannot be undone.")) return;
+    await deleteLocalQuotePack(selectedPack); setSelectedPack(""); await loadPacks();
+  }
+
   return (
     <main className={styles.page}>
       <header className={styles.header}>
@@ -71,6 +102,8 @@ export default function TeacherDashboard() {
         <div className={styles.panel}>
           <div className={styles.panelHeading}><div><p className={styles.kicker}>Your library</p><h2>Quote packs</h2></div><button type="button" onClick={() => void loadPacks()}>Refresh</button></div>
           {packs.length === 0 ? <p className={styles.empty}>No quote packs yet. Create your first one.</p> : <div className={styles.packList}>{packs.map((pack) => <button type="button" className={selectedPack === pack.id ? styles.packSelected : styles.pack} key={pack.id} onClick={() => setSelectedPack(pack.id)}><strong>{pack.title}</strong><span>{pack.quoteCount} quote · {pack.playableQuestionCount} playable questions</span><small>{pack.status} · updated {new Date(pack.updatedAt).toLocaleDateString()}</small></button>)}</div>}
+          {selectedPack && <div className={styles.actions}><Link href={`/teacher/quote-packs/${selectedPack}`}>Review/edit</Link><button type="button" onClick={() => void duplicateSelected()}>Duplicate</button><button type="button" onClick={() => void exportSelected()}>Export JSON</button><button type="button" onClick={() => void removeSelected()}>Delete</button></div>}
+          {!isSupabaseConfigured() && <div className={styles.actions}><label className={styles.importButton}>Import JSON/CSV<input type="file" accept=".json,.csv,application/json,text/csv" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void importFile(file); event.currentTarget.value = ""; }} /></label><button type="button" onClick={() => download("quote-pack-template.csv", exportQuotePackCsvTemplate(), "text/csv")}>CSV template</button></div>}
         </div>
 
         <div className={styles.panel}>

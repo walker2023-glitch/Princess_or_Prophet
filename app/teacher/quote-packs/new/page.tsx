@@ -75,7 +75,8 @@ export default function NewQuotePackPage() {
             <fieldset key={draft.id} style={{ margin: "16px 0", padding: 16 }}>
               <legend>{draft.type}</legend>
               <p>{draft.prompt}</p>
-              {draft.options.map((option, optionIndex) => <input key={optionIndex} value={option} readOnly aria-label={"Option " + (optionIndex + 1)} />)}
+              {draft.options.map((option, optionIndex) => <input key={optionIndex} value={option} aria-label={"Option " + (optionIndex + 1)} onChange={(event) => setDrafts((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, options: item.options.map((itemOption, itemOptionIndex) => itemOptionIndex === optionIndex ? event.target.value : itemOption), reviewed: false } : item))} />)}
+              <label>Correct answer<input value={draft.correctAnswer} onChange={(event) => setDrafts((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, correctAnswer: event.target.value, reviewed: false } : item))} /></label>
               <label><input type="checkbox" checked={draft.reviewed} onChange={(event) => setDrafts((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, reviewed: event.target.checked } : item))} /> Teacher reviewed</label>
             </fieldset>
           ))}

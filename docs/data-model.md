@@ -120,3 +120,7 @@ Initial question types:
 - A power-up can only be used if the player owns it and the question phase permits it.
 - The server, not the browser, calculates is_correct and points_awarded.
 - A game cannot reveal a question before its answer deadline or teacher override.
+
+## Local quote-pack record
+
+The offline fallback stores a JSON record with `id`, `title`, `description`, `status`, `updatedAt`, a validated `quote`, and generated `drafts`. Each draft includes `reviewed`, `options`, and `correctAnswer`. The local adapter filters drafts by `reviewed` before a game is created. Import does not constitute teacher verification.
