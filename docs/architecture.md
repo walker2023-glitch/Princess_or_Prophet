@@ -52,6 +52,12 @@ Initial event vocabulary:
 
 Each event should include a game identifier, question identifier when relevant, server timestamp, and enough data for clients to recover after reconnecting.
 
+## Local classroom simulation
+
+Before an external realtime provider is configured, T-005A uses a provider-neutral room transport interface with a `BroadcastChannel` implementation. The teacher tab acts as the authoritative room coordinator for the local simulation. Students receive public room snapshots and send answer submissions back through the transport.
+
+The local transport is explicitly development-only. It works only between compatible tabs or windows on the same origin and browser profile. It is not secure internet multiplayer, does not provide authentication, and must not be used to protect answer keys or teacher-owned data. A future Supabase Realtime transport should implement the same message boundary while moving authority and validation to a server-side boundary.
+
 ## Scoring
 
 The server calculates:

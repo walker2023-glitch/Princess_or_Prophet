@@ -6,6 +6,7 @@
 | T-002 | Build teacher quote authoring | proposed | Dallas | T-001 |
 | T-003 | Build single-player game and scoring | proposed | Dallas | T-002 |
 | T-004 | Add realtime classroom games | proposed | Dallas | T-003 |
+| T-005A | Build local classroom multiplayer simulation | in-progress | Dallas | T-003, T-004 |
 
 Task states:
 

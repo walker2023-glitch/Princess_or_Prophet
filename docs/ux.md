@@ -27,6 +27,10 @@ The teacher must enter the quote once. Generated distractors should be editable 
 - Show answer explanations and discussion prompts.
 - End the game and view learning results.
 
+### Local classroom prototype
+
+When backend setup is unavailable, the teacher can open the local control room, create a demo room, and share the six-digit code with student tabs on the same browser origin. The UI must show a visible `LOCAL DEMO` label and explain that this mode is for development only.
+
 ## Student experience
 
 1. Enter the game code.
@@ -39,6 +43,8 @@ The teacher must enter the quote once. Generated distractors should be editable 
 8. Set confidence from 1-10.
 9. Lock the response before reveal.
 10. See correctness, explanation, points, and updated position.
+
+In local demo mode, students enter the room code at `/classroom/student`, join with a temporary nickname, and receive room updates through the local browser transport. The student payload must omit the answer key until the reveal phase.
 
 ## Timing rules
 

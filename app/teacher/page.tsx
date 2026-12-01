@@ -61,7 +61,7 @@ export default function TeacherDashboard() {
     <main className={styles.page}>
       <header className={styles.header}>
         <div><p className={styles.kicker}>Teacher control room</p><h1>Prophets or Princesses?</h1><p>Prepare quote packs and launch a classroom game.</p></div>
-        <div className={styles.actions}><Link href="/teacher/quote-packs/new">New quote pack</Link><Link href="/play">Student preview</Link><button type="button" onClick={signOut}>Sign out</button></div>
+        <div className={styles.actions}><Link href="/teacher/quote-packs/new">New quote pack</Link><Link href="/classroom/teacher">Local control room</Link><Link href="/play">Student preview</Link><button type="button" onClick={signOut}>Sign out</button></div>
       </header>
 
       {!isSupabaseConfigured() && <div className={styles.demo}>Demo mode: quote packs are stored in this browser until Supabase is configured.</div>}

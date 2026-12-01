@@ -1,4 +1,12 @@
-# T-002 Implementation Status
+# Implementation Status
+
+## T-005A — Local classroom multiplayer simulation
+
+Status: in progress
+
+The local classroom slice is being built without Supabase or another external backend. It will use a provider-neutral transport boundary and `BroadcastChannel` for compatible browser tabs. It is a testing prototype, not production multiplayer.
+
+T-003 and T-004 are merged into `main`. Their historical status documents remain in the repository; this document is the current implementation summary.
 
 ## Completed in this slice
 
