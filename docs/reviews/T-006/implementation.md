@@ -17,5 +17,5 @@
 
 - LocalStorage is browser-local and not secure persistence.
 - BroadcastChannel still requires compatible tabs/windows on the same browser origin.
-- CSV import currently previews through validation and saves as a draft; a richer row-by-row preview remains future work.
+- CSV and JSON import now pauses at a teacher-visible preview before saving as a draft; row-by-row multi-record CSV preview remains future work.
 - Supabase-backed editing still needs its own repository methods and is intentionally not changed in this offline slice.
