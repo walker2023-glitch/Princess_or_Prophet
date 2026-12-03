@@ -40,12 +40,20 @@ export default function LocalStudentRoom() {
     transportRef.current = transport;
     try {
       dispatch({ type: "initialize", participantId, nickname: name, token: racer });
-      transport.subscribe((message: RoomMessage) => { if (message.type === "room_state_updated") dispatch({ type: "room_state", room: message.state }); });
+      const recall = existing?.submittedAnswer
+        ? { answer: existing.submittedAnswer, confidence: existing.submittedConfidence ?? 5, roundIndex: existing.roundIndex ?? 0 }
+        : null;
+      transport.subscribe((message: RoomMessage) => {
+        if (message.type !== "room_state_updated") return;
+        dispatch({ type: "room_state", room: message.state });
+        if (recall && recall.roundIndex === message.state.roundIndex) dispatch({ type: "recall_submission", ...recall });
+      });
       await transport.connect(code, participantId);
       if (!internetRoom) {
         const snapshot = readLocalRoomSnapshot(code);
         if (!snapshot) throw new Error("No room was found with that code. Create the teacher room in this browser first.");
         dispatch({ type: "room_state", room: snapshot });
+        if (recall && recall.roundIndex === snapshot.roundIndex) dispatch({ type: "recall_submission", ...recall });
       }
       dispatch({ type: "set_connected", connected: true });
       transport.send({ type: "room_request", roomCode: code, joinToken, participant: { id: participantId, nickname: name, token: racer } });
@@ -59,8 +67,13 @@ export default function LocalStudentRoom() {
 
   function lockAnswer() {
     if (!state.room || !state.selectedAnswer || state.locked) return;
+    const answer = state.selectedAnswer;
+    const confidence = state.confidence;
+    const roundIndex = state.room.roundIndex;
     dispatch({ type: "lock_answer" });
-    transportRef.current?.send({ type: "submit_answer", roomCode: state.room.roomCode, participantId: state.participantId, answer: state.selectedAnswer, confidence: state.confidence, joinToken: joinTokenRef.current });
+    transportRef.current?.send({ type: "submit_answer", roomCode: state.room.roomCode, participantId: state.participantId, answer, confidence, joinToken: joinTokenRef.current });
+    const saved = readStudentSession();
+    if (saved) saveStudentSession({ ...saved, submittedAnswer: answer, submittedConfidence: confidence, roundIndex });
   }
 
   if (!joined) return <main className={styles.page}><div className={styles.shell}><section className={styles.card}><p className={styles.eyebrow}>{internetRoom ? "Student racer" : "Same-browser demo · student racer"}</p><h1>Join the classroom race</h1><p className={styles.muted}>{internetRoom ? "Enter the code from the teacher's screen. No account is required." : "Without Supabase, this only works in another tab of this same browser."}</p><label className={styles.field}>Six-digit room code<input value={roomCode} onChange={(event) => setRoomCode(event.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" /></label><label className={styles.field}>Nickname<input value={nickname} onChange={(event) => setNickname(event.target.value)} /></label><label className={styles.field}>Racer token<select value={token} onChange={(event) => setToken(event.target.value)}><option>🏎️</option><option>👑</option><option>⚡</option><option>📜</option><option>⭐</option></select></label><button className={styles.button} type="button" onClick={() => void joinRoom()}>Join room</button>{state.error && <div className={styles.error}>{state.error}</div>}</section></div></main>;

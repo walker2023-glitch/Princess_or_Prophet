@@ -83,7 +83,7 @@ describe("teacher room recovery", () => {
 
     const session: StoredStudent = { roomCode: "654321", participantId: "alice", nickname: "Alice", token: "🏎️", joinToken: token };
     saveStudentSession(session, store);
-    expect(readStudentSession(store)).toEqual(session);
+    expect(readStudentSession(store)).toMatchObject(session);
   });
 });
 

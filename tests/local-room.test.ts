@@ -85,4 +85,17 @@ describe("student local room state", () => {
     expect(scoredAnswerResult(state)).toBe("correct");
     expect(state.room?.reveal?.pointsByParticipant.alice).toBe(2000);
   });
+
+  it("restores the scored answer after a refresh on the same round", () => {
+    let teacherState = createTeacherRoomState("123456", mockQuestions, 1);
+    teacherState = teacherRoomReducer(teacherState, { type: "student_joined", participant: alice });
+    teacherState = teacherRoomReducer(teacherState, { type: "start_question" });
+    teacherState = teacherRoomReducer(teacherState, { type: "submit_answer", submission: { participantId: "alice", answer: mockQuestions[0].correctAnswer, confidence: 10, submittedAt: 2 } });
+    teacherState = teacherRoomReducer(teacherState, { type: "reveal_answer" });
+    let state = createStudentRoomState("alice", "Alice", "🏎️");
+    state = studentRoomReducer(state, { type: "room_state", room: toPublicRoomState(teacherState) });
+    state = studentRoomReducer(state, { type: "recall_submission", answer: mockQuestions[0].correctAnswer, confidence: 10, roundIndex: 0 });
+    expect(scoredAnswerResult(state)).toBe("correct");
+    expect(state.room?.reveal?.pointsByParticipant.alice).toBe(2000);
+  });
 });

@@ -20,6 +20,7 @@ export type StudentRoomAction =
   | { type: "select_answer"; answer: string }
   | { type: "set_confidence"; confidence: number }
   | { type: "lock_answer" }
+  | { type: "recall_submission"; answer: string; confidence: number; roundIndex: number }
   | { type: "set_connected"; connected: boolean }
   | { type: "error"; message: string };
 
@@ -82,6 +83,16 @@ export function studentRoomReducer(state: StudentRoomState, action: StudentRoomA
       return state.selectedAnswer && state.room?.phase === "question_open" && !state.locked
         ? { ...state, locked: true, submittedAnswer: state.selectedAnswer, submittedConfidence: state.confidence }
         : state;
+    case "recall_submission":
+      if (state.room?.roundIndex !== action.roundIndex) return state;
+      return {
+        ...state,
+        submittedAnswer: action.answer,
+        submittedConfidence: action.confidence,
+        selectedAnswer: action.answer,
+        confidence: action.confidence,
+        locked: state.room.phase === "question_open" || state.room.phase === "answer_lock"
+      };
     case "set_connected":
       return { ...state, connected: action.connected };
     case "error":

@@ -9,6 +9,9 @@ export type StoredStudent = {
   nickname: string;
   token: string;
   joinToken: string;
+  submittedAnswer?: string | null;
+  submittedConfidence?: number | null;
+  roundIndex?: number | null;
 };
 
 type KeyValueStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -61,7 +64,16 @@ export function readStudentSession(storage: KeyValueStore | null = browserStore(
     const value = JSON.parse(raw) as StoredStudent;
     if (!value || !/^\d{6}$/.test(value.roomCode || "")) return null;
     if (!value.participantId || !value.nickname || !value.joinToken || value.joinToken.length < 8) return null;
-    return { roomCode: value.roomCode, participantId: value.participantId, nickname: value.nickname, token: value.token || "🏎️", joinToken: value.joinToken };
+    return {
+      roomCode: value.roomCode,
+      participantId: value.participantId,
+      nickname: value.nickname,
+      token: value.token || "🏎️",
+      joinToken: value.joinToken,
+      submittedAnswer: typeof value.submittedAnswer === "string" ? value.submittedAnswer : null,
+      submittedConfidence: typeof value.submittedConfidence === "number" ? value.submittedConfidence : null,
+      roundIndex: typeof value.roundIndex === "number" ? value.roundIndex : null
+    };
   } catch {
     return null;
   }
