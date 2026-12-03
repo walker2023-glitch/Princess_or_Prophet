@@ -4,7 +4,7 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { generateQuestionDrafts, type QuestionDraft } from "../../../../lib/domain/question-generation";
 import { defaultQuote, quoteSchema, type Quote, type SpeakerCategory, type SourceType } from "../../../../lib/domain/quote-schema";
-import { saveQuotePack } from "../../../../lib/data/quote-pack-repository";
+import { saveQuotePack, type LocalQuoteEntry } from "../../../../lib/data/quote-pack-repository";
 
 export default function NewQuotePackPage() {
   const router = useRouter();
@@ -12,7 +12,9 @@ export default function NewQuotePackPage() {
   const [description, setDescription] = useState("");
   const [quote, setQuote] = useState<Quote>(defaultQuote);
   const [drafts, setDrafts] = useState<QuestionDraft[]>([]);
+  const [additionalQuotes, setAdditionalQuotes] = useState<LocalQuoteEntry[]>([]);
   const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
 
   function updateField<K extends keyof Quote>(field: K, value: Quote[K]) {
     setQuote((current) => ({ ...current, [field]: value }));
@@ -29,22 +31,27 @@ export default function NewQuotePackPage() {
     setMessage("Review the generated questions before saving.");
   }
 
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    if (drafts.length === 0) {
+  async function save(event?: FormEvent) {
+    event?.preventDefault();
+    const allQuotes = drafts.length > 0 ? [...additionalQuotes, { id: `quote-${additionalQuotes.length + 1}`, quote, drafts }] : additionalQuotes;
+    if (allQuotes.length === 0) {
       setMessage("Generate and review the questions first.");
       return;
     }
-    if (drafts.some((draft) => !draft.reviewed)) {
+    if (allQuotes.some((entry) => entry.drafts.some((draft) => !draft.reviewed))) {
       setMessage("Mark every generated question as teacher reviewed first.");
       return;
     }
 
     try {
-      await saveQuotePack({ title, description, quote, drafts });
+      setSaving(true);
+      setMessage("Saving quote pack…");
+      await saveQuotePack({ title, description, quote: allQuotes[0].quote, drafts: allQuotes[0].drafts, quotes: allQuotes });
       router.push("/teacher");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not save quote pack.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -71,17 +78,22 @@ export default function NewQuotePackPage() {
       {drafts.length > 0 && (
         <form onSubmit={save}>
           <h2>Review before saving</h2>
+          {additionalQuotes.length > 0 && <p>{additionalQuotes.length} additional quote(s) already added to this pack.</p>}
           {drafts.map((draft, index) => (
             <fieldset key={draft.id} style={{ margin: "16px 0", padding: 16 }}>
               <legend>{draft.type}</legend>
               <p>{draft.prompt}</p>
-              {draft.options.map((option, optionIndex) => <input key={optionIndex} value={option} readOnly aria-label={"Option " + (optionIndex + 1)} />)}
+              {draft.options.map((option, optionIndex) => <input key={optionIndex} value={option} aria-label={"Option " + (optionIndex + 1)} onChange={(event) => setDrafts((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, options: item.options.map((itemOption, itemOptionIndex) => itemOptionIndex === optionIndex ? event.target.value : itemOption), reviewed: false } : item))} />)}
+              <label>Correct answer<input value={draft.correctAnswer} onChange={(event) => setDrafts((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, correctAnswer: event.target.value, reviewed: false } : item))} /></label>
               <label><input type="checkbox" checked={draft.reviewed} onChange={(event) => setDrafts((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, reviewed: event.target.checked } : item))} /> Teacher reviewed</label>
             </fieldset>
           ))}
-          <button type="submit">Save quote pack</button>
+          <button type="button" onClick={() => { if (drafts.some((draft) => !draft.reviewed)) { setMessage("Review every question before adding another quote."); return; } setAdditionalQuotes((current) => [...current, { id: `quote-${current.length + 1}`, quote, drafts }]); setQuote(defaultQuote); setDrafts([]); setMessage("Quote added. Enter the next quote or save this pack."); }}>Add another quote</button>
+          <button type="button" disabled={saving} onClick={() => void save()}>{saving ? "Saving…" : "Save quote pack"}</button>
+          <p role="status" aria-live="polite">{message}</p>
         </form>
       )}
+      {drafts.length === 0 && additionalQuotes.length > 0 && <section><h2>Pack ready to save</h2><p>{additionalQuotes.length} reviewed quote(s) are ready.</p><button type="button" disabled={saving} onClick={() => void save()}>{saving ? "Saving…" : "Save quote pack"}</button><p role="status" aria-live="polite">{message}</p></section>}
     </main>
   );
 }

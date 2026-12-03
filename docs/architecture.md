@@ -60,6 +60,14 @@ The local transport is explicitly development-only. It works only between compat
 
 ## Scoring
 
+## Offline teacher content
+
+When Supabase is unavailable, the browser repository stores complete quote-pack records under a localStorage key. The record includes the teacher-entered quote and generated question variations. `questionsFromLocalQuotePack` converts only reviewed variations into local game questions. Imported JSON and CSV content starts as draft/unreviewed content and cannot enter a local room until the teacher reviews it.
+
+Local quote packs are development data, not secure persistence. A future Supabase repository should preserve the same repository-level operations without treating localStorage as an authorization boundary.
+
+T-007 stores a pack as multiple `LocalQuoteEntry` records. The adapter flattens reviewed drafts across entries into a game question list. Legacy T-006 records with one `quote` and `drafts` pair are normalized into a one-entry `quotes` array when read. Local room settings travel with the public snapshot for display; the countdown is a rehearsal convenience, not a trusted timing authority.
+
 The server calculates:
 
 1. Base points from correctness and optionally response time.

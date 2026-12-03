@@ -5,6 +5,7 @@
 .kicker { margin: 0 0 7px; color: #16716b !important; font-family: monospace; font-size: .75rem; font-weight: 800; letter-spacing: .11em; text-transform: uppercase; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .actions a, .actions button, .panelHeading button, .launch { border: 0; border-radius: 10px; padding: 11px 14px; color: white; background: #16716b; font-weight: 800; text-decoration: none; cursor: pointer; }
+.importButton { border: 0; border-radius: 10px; padding: 11px 14px; color: white; background: #16716b; font-weight: 800; cursor: pointer; }
 .actions a:nth-child(2) { color: #173b3f; background: #f1dfb5; }
 .demo, .error { margin: 0 0 18px; border-radius: 12px; padding: 13px 16px; }
 .demo { color: #6a4c00; background: #fff1c2; }
