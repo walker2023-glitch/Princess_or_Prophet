@@ -54,6 +54,17 @@ type SupabaseQuotePackRow = {
   }> | null;
 };
 
+function readableDatabaseError(error: unknown, fallback: string): Error {
+  if (error instanceof Error && error.message) return error;
+  if (error && typeof error === "object") {
+    const value = error as { message?: unknown; details?: unknown; hint?: unknown; code?: unknown };
+    const parts = [value.message, value.details, value.hint].filter((part): part is string => typeof part === "string" && part.length > 0);
+    if (parts.length > 0) return new Error(`${parts[0]}${parts[1] ? ` (${parts[1]})` : ""}`);
+    if (typeof value.code === "string") return new Error(`${fallback} (Supabase error ${value.code})`);
+  }
+  return new Error(fallback);
+}
+
 function readLocal(): QuotePackSummary[] {
   if (typeof window === "undefined") return [];
   const raw = window.localStorage.getItem(LOCAL_KEY);
@@ -136,16 +147,16 @@ export async function listQuotePacks(): Promise<QuotePackSummary[]> {
 
 export async function saveQuotePack(input: QuotePackInput): Promise<QuotePackSummary> {
   const client = getSupabaseBrowserClient();
-  const isReady = input.drafts.length > 0 && input.drafts.every((draft) => draft.reviewed);
+  const entries = input.quotes ?? [{ id: "quote-1", quote: input.quote, drafts: input.drafts }];
+  const isReady = entries.length > 0 && entries.every((entry) => entry.drafts.length > 0 && entry.drafts.every((draft) => draft.reviewed));
 
   if (!client) {
     const now = new Date().toISOString();
-    const quotes = input.quotes ?? [{ id: "quote-1", quote: input.quote, drafts: input.drafts }];
     const pack = summaryFor({
       id: typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : String(Date.now()),
       title: input.title,
       description: input.description,
-      quotes,
+      quotes: entries,
       updatedAt: now
     });
     const records = readLocalRecords();
@@ -155,7 +166,8 @@ export async function saveQuotePack(input: QuotePackInput): Promise<QuotePackSum
   }
 
   const { data: userData, error: userError } = await client.auth.getUser();
-  if (userError || !userData.user) throw new Error("Sign in as a teacher before saving quote packs.");
+  if (userError) throw readableDatabaseError(userError, "Could not check the teacher session.");
+  if (!userData.user) throw new Error("Sign in as a teacher before saving quote packs.");
 
   const { data: pack, error: packError } = await (client as any)
     .from("quote_packs")
@@ -163,50 +175,52 @@ export async function saveQuotePack(input: QuotePackInput): Promise<QuotePackSum
     .select("id,title,description,status,updated_at")
     .single();
 
-  if (packError || !pack) throw packError ?? new Error("Could not create quote pack.");
+  if (packError || !pack) throw readableDatabaseError(packError, "Could not create quote pack.");
 
-  const { data: quote, error: quoteError } = await client
-    .from("quotes")
-    .insert({
-      quote_pack_id: pack.id,
-      text: input.quote.text,
-      speaker_name: input.quote.speakerName,
-      speaker_category: input.quote.speakerCategory,
-      year: input.quote.year,
-      source_title: input.quote.sourceTitle,
-      source_type: input.quote.sourceType,
-      source_url: input.quote.sourceUrl,
-      explanation: input.quote.explanation,
-      theme: input.quote.theme,
-      verification_status: isReady ? "teacher_verified" : "draft",
-      copyright_notes: ""
-    })
-    .select("id")
-    .single();
+  for (const entry of entries) {
+    const { data: savedQuote, error: quoteError } = await client
+      .from("quotes")
+      .insert({
+        quote_pack_id: pack.id,
+        text: entry.quote.text,
+        speaker_name: entry.quote.speakerName,
+        speaker_category: entry.quote.speakerCategory,
+        year: entry.quote.year,
+        source_title: entry.quote.sourceTitle,
+        source_type: entry.quote.sourceType,
+        source_url: entry.quote.sourceUrl,
+        explanation: entry.quote.explanation,
+        theme: entry.quote.theme,
+        verification_status: entry.drafts.every((draft) => draft.reviewed) ? "teacher_verified" : "draft",
+        copyright_notes: ""
+      })
+      .select("id")
+      .single();
 
-  if (quoteError || !quote) throw quoteError ?? new Error("Could not save quote.");
+    if (quoteError || !savedQuote) throw readableDatabaseError(quoteError, "Could not save quote.");
 
-  const { error: variationError } = await client.from("question_variations").insert(
-    input.drafts.map((draft) => ({
-      quote_id: quote.id,
-      question_type: draft.type,
-      prompt: draft.prompt,
-      answer_options: draft.options,
-      correct_answer: draft.correctAnswer,
-      enabled: true,
-      reviewed: draft.reviewed
-    }))
-  );
+    const { error: variationError } = await client.from("question_variations").insert(
+      entry.drafts.map((draft) => ({
+        quote_id: savedQuote.id,
+        question_type: draft.type,
+        prompt: draft.prompt,
+        answer_options: draft.options,
+        correct_answer: draft.correctAnswer,
+        enabled: true,
+        reviewed: draft.reviewed
+      }))
+    );
 
-  if (variationError) throw variationError;
+    if (variationError) throw readableDatabaseError(variationError, "Could not save question variations.");
+  }
 
   return {
     id: pack.id,
     title: pack.title,
     description: pack.description,
     status: isReady ? "ready" : "draft",
-    quoteCount: 1,
-    playableQuestionCount: input.drafts.filter((draft) => draft.reviewed).length,
+    quoteCount: entries.length,
+    playableQuestionCount: entries.reduce((total, entry) => total + entry.drafts.filter((draft) => draft.reviewed).length, 0),
     updatedAt: pack.updated_at
   };
 }
