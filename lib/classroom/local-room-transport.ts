@@ -1,4 +1,5 @@
-import type { PublicRoomState, RoomMessage, RoomTransport } from "./types";
+import { messageAllowedForRole, parseRoomMessage } from "./room-messages";
+import type { PublicRoomState, RoomMessage, RoomRole, RoomTransport } from "./types";
 
 const CHANNEL_PREFIX = "prophets-or-princesses:local-room:";
 const SNAPSHOT_PREFIX = "prophets-or-princesses:local-room-snapshot:";
@@ -18,26 +19,22 @@ export class LocalRoomTransport implements RoomTransport {
   private roomCode = "";
   private listeners = new Set<(message: RoomMessage) => void>();
 
-  async connect(roomCode: string, participantId: string): Promise<void> {
+  constructor(private readonly role: RoomRole) {}
+
+  async connect(roomCode: string, _participantId: string): Promise<void> {
     this.disconnect();
     this.roomCode = roomCode;
 
-    if (typeof window === "undefined" || typeof BroadcastChannel === "undefined") {
+    if (typeof BroadcastChannel === "undefined") {
       throw new Error("This local classroom prototype requires a browser with BroadcastChannel support.");
     }
 
     this.channel = new BroadcastChannel(CHANNEL_PREFIX + roomCode);
-    this.channel.onmessage = (event: MessageEvent<RoomMessage>) => {
-      if (event.data?.roomCode === this.roomCode) {
-        this.listeners.forEach((listener) => listener(event.data));
-      }
+    this.channel.onmessage = (event: MessageEvent<unknown>) => {
+      const message = parseRoomMessage(event.data);
+      if (!message || message.roomCode !== this.roomCode || !messageAllowedForRole(message, this.role)) return;
+      this.listeners.forEach((listener) => listener(message));
     };
-
-    this.send({
-      type: "room_request",
-      roomCode,
-      participant: { id: participantId, nickname: "", token: "" }
-    });
   }
 
   disconnect(): void {
@@ -47,10 +44,12 @@ export class LocalRoomTransport implements RoomTransport {
   }
 
   send(message: RoomMessage): void {
-    if (message.type === "room_state_updated" && typeof window !== "undefined") {
-      window.localStorage.setItem(snapshotKey(message.roomCode), JSON.stringify(message.state));
+    const parsed = parseRoomMessage(message);
+    if (!parsed) return;
+    if (parsed.type === "room_state_updated" && typeof window !== "undefined") {
+      window.localStorage.setItem(snapshotKey(parsed.roomCode), JSON.stringify(parsed.state));
     }
-    this.channel?.postMessage(message);
+    this.channel?.postMessage(parsed);
   }
 
   subscribe(listener: (message: RoomMessage) => void): () => void {

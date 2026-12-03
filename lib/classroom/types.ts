@@ -51,6 +51,7 @@ export type TeacherRoomState = {
   reveal: RoomReveal | null;
   settings: LocalRoomSettings;
   questionStartedAt: number | null;
+  joinTokens: Record<string, string>;
 };
 
 export type PublicRoomState = {
@@ -65,11 +66,13 @@ export type PublicRoomState = {
   questionStartedAt: number | null;
 };
 
+export type RoomRole = "teacher" | "student";
+
 export type RoomMessage =
-  | { type: "room_request"; roomCode: string; participant: Omit<RoomParticipant, "score" | "streak" | "joinedAt" | "connected"> }
+  | { type: "room_request"; roomCode: string; joinToken: string; participant: Omit<RoomParticipant, "score" | "streak" | "joinedAt" | "connected"> }
   | { type: "student_joined"; roomCode: string; participant: RoomParticipant }
   | { type: "student_left"; roomCode: string; participantId: string }
-  | { type: "submit_answer"; roomCode: string; participantId: string; answer: string; confidence: number }
+  | { type: "submit_answer"; roomCode: string; participantId: string; answer: string; confidence: number; joinToken: string }
   | { type: "room_state_updated"; roomCode: string; state: PublicRoomState };
 
 export type RoomTransport = {

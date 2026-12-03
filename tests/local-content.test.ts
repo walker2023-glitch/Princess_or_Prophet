@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseQuoteCsv, parseQuotePackJson } from "../lib/data/quote-pack-repository";
+import { localPackFromDatabaseRow, parseQuoteCsv, parseQuotePackJson } from "../lib/data/quote-pack-repository";
 import { questionsFromLocalQuotePack } from "../lib/classroom/local-question-adapter";
 import { createTeacherRoomState, toPublicRoomState } from "../lib/classroom/room-state";
 import type { LocalQuotePack } from "../lib/data/quote-pack-repository";
@@ -35,6 +35,38 @@ describe("offline quote-pack contracts", () => {
     expect(parsed.quotes[0]?.quote.speakerName).toBe("A Speaker");
     expect(parsed.quotes).toHaveLength(2);
     expect(parsed.quotes.every((entry) => entry.drafts.every((draft) => !draft.reviewed))).toBe(true);
+  });
+
+  it("maps a saved Supabase pack into playable questions without dropping the answer key", () => {
+    const loaded = localPackFromDatabaseRow({
+      id: "pack-db",
+      title: "Saved pack",
+      description: "",
+      status: "ready",
+      updated_at: "2026-12-03T00:00:00.000Z",
+      quotes: [{
+        id: "quote-db",
+        text: "A reviewed quotation",
+        speaker_name: "A Speaker",
+        speaker_category: "prophet",
+        year: 2020,
+        source_title: "A Talk",
+        source_type: "general_conference",
+        source_url: "",
+        explanation: "Because it was said then.",
+        theme: "",
+        question_variations: [{
+          id: "speaker",
+          question_type: "speaker",
+          prompt: "Who said it?",
+          answer_options: ["A Speaker", "Another Speaker"],
+          correct_answer: "A Speaker",
+          enabled: true,
+          reviewed: true
+        }]
+      }]
+    });
+    expect(questionsFromLocalQuotePack(loaded)[0]?.correctAnswer).toBe("A Speaker");
   });
 
   it("adapts reviewed questions across multiple quote entries", () => {

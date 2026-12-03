@@ -230,6 +230,76 @@ export async function getLocalQuotePack(id: string): Promise<LocalQuotePack | nu
   return readLocalRecords().find((pack) => pack.id === id) ?? null;
 }
 
+type DatabasePackRow = {
+  id: string;
+  title: string;
+  description: string;
+  status: "draft" | "ready" | "archived";
+  updated_at: string;
+  quotes: Array<{
+    id: string;
+    text: string;
+    speaker_name: string;
+    speaker_category: Quote["speakerCategory"];
+    year: number;
+    source_title: string;
+    source_type: Quote["sourceType"];
+    source_url: string;
+    explanation: string;
+    theme: string;
+    question_variations: Array<{
+      id: string;
+      question_type: QuestionDraft["type"];
+      prompt: string;
+      answer_options: string[] | null;
+      correct_answer: string;
+      enabled: boolean;
+      reviewed: boolean;
+    }> | null;
+  }> | null;
+};
+
+export function localPackFromDatabaseRow(row: DatabasePackRow): LocalQuotePack {
+  const quotes: LocalQuoteEntry[] = (row.quotes ?? []).map((quote) => ({
+    id: quote.id,
+    quote: {
+      text: quote.text,
+      speakerName: quote.speaker_name,
+      speakerCategory: quote.speaker_category,
+      year: quote.year,
+      sourceTitle: quote.source_title,
+      sourceType: quote.source_type,
+      sourceUrl: quote.source_url ?? "",
+      explanation: quote.explanation ?? "",
+      theme: quote.theme ?? "",
+      alternativeSpeakers: [],
+      alternativeSources: [],
+      alternativeQuotes: []
+    },
+    drafts: (quote.question_variations ?? []).filter((variation) => variation.enabled !== false).map((variation) => ({
+      id: variation.id,
+      type: variation.question_type,
+      prompt: variation.prompt,
+      options: Array.isArray(variation.answer_options) ? variation.answer_options : [],
+      correctAnswer: variation.correct_answer,
+      reviewed: Boolean(variation.reviewed)
+    }))
+  }));
+  return summaryFor({ id: row.id, title: row.title, description: row.description ?? "", quotes, updatedAt: row.updated_at });
+}
+
+export async function getPlayableQuotePack(id: string): Promise<LocalQuotePack | null> {
+  const client = getSupabaseBrowserClient();
+  if (!client) return readLocalRecords().find((pack) => pack.id === id) ?? null;
+  const { data, error } = await (client as any)
+    .from("quote_packs")
+    .select("id,title,description,status,updated_at,quotes(id,text,speaker_name,speaker_category,year,source_title,source_type,source_url,explanation,theme,question_variations(id,question_type,prompt,answer_options,correct_answer,enabled,reviewed))")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw new Error(error.message || "Could not load that quote pack.");
+  return data ? localPackFromDatabaseRow(data as DatabasePackRow) : null;
+}
+
 export async function updateLocalQuotePack(id: string, input: LocalQuotePackInput): Promise<QuotePackSummary> {
   if (getSupabaseBrowserClient()) throw new Error("Editing local quote packs is only available in demo mode.");
   const current = await getLocalQuotePack(id);
