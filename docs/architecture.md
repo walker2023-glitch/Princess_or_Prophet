@@ -56,7 +56,9 @@ Each event should include a game identifier, question identifier when relevant, 
 
 Before an external realtime provider is configured, T-005A uses a provider-neutral room transport interface with a `BroadcastChannel` implementation. The teacher tab acts as the authoritative room coordinator for the local simulation. Students receive public room snapshots and send answer submissions back through the transport.
 
-The local transport is explicitly development-only. It works only between compatible tabs or windows on the same origin and browser profile. It is not secure internet multiplayer, does not provide authentication, and must not be used to protect answer keys or teacher-owned data. A future Supabase Realtime transport should implement the same message boundary while moving authority and validation to a server-side boundary.
+The local transport is the fallback when Supabase env vars are absent. It works only between compatible tabs or windows on the same origin and browser profile. It is not secure internet multiplayer.
+
+When `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are set, the same `RoomTransport` interface is implemented with two private Supabase Realtime broadcast channels. The teacher tab remains authoritative and still publishes `toPublicRoomState` snapshots, so the answer key is not in the payload before reveal. `classroom-room:{code}:state` carries snapshots. `classroom-room:{code}:actions` carries joins and answers. Realtime Authorization policies allow the anon key to read state and send actions, and only an authenticated teacher to publish state or read actions. A refreshed teacher restores the full room, including the answer key, from that browser's localStorage. A refreshed student reuses the participant id and join token stored in that browser. See README, "Supabase setup for the playtest".
 
 ## Scoring
 
