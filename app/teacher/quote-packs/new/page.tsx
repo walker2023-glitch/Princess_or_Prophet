@@ -14,6 +14,7 @@ export default function NewQuotePackPage() {
   const [drafts, setDrafts] = useState<QuestionDraft[]>([]);
   const [additionalQuotes, setAdditionalQuotes] = useState<LocalQuoteEntry[]>([]);
   const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
 
   function updateField<K extends keyof Quote>(field: K, value: Quote[K]) {
     setQuote((current) => ({ ...current, [field]: value }));
@@ -30,8 +31,8 @@ export default function NewQuotePackPage() {
     setMessage("Review the generated questions before saving.");
   }
 
-  async function save(event: FormEvent) {
-    event.preventDefault();
+  async function save(event?: FormEvent) {
+    event?.preventDefault();
     const allQuotes = drafts.length > 0 ? [...additionalQuotes, { id: `quote-${additionalQuotes.length + 1}`, quote, drafts }] : additionalQuotes;
     if (allQuotes.length === 0) {
       setMessage("Generate and review the questions first.");
@@ -43,10 +44,14 @@ export default function NewQuotePackPage() {
     }
 
     try {
+      setSaving(true);
+      setMessage("Saving quote pack…");
       await saveQuotePack({ title, description, quote: allQuotes[0].quote, drafts: allQuotes[0].drafts, quotes: allQuotes });
       router.push("/teacher");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not save quote pack.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -84,10 +89,11 @@ export default function NewQuotePackPage() {
             </fieldset>
           ))}
           <button type="button" onClick={() => { if (drafts.some((draft) => !draft.reviewed)) { setMessage("Review every question before adding another quote."); return; } setAdditionalQuotes((current) => [...current, { id: `quote-${current.length + 1}`, quote, drafts }]); setQuote(defaultQuote); setDrafts([]); setMessage("Quote added. Enter the next quote or save this pack."); }}>Add another quote</button>
-          <button type="submit">Save quote pack</button>
+          <button type="button" disabled={saving} onClick={() => void save()}>{saving ? "Saving…" : "Save quote pack"}</button>
+          <p role="status" aria-live="polite">{message}</p>
         </form>
       )}
-      {drafts.length === 0 && additionalQuotes.length > 0 && <form onSubmit={save}><h2>Pack ready to save</h2><p>{additionalQuotes.length} reviewed quote(s) are ready.</p><button type="submit">Save quote pack</button></form>}
+      {drafts.length === 0 && additionalQuotes.length > 0 && <section><h2>Pack ready to save</h2><p>{additionalQuotes.length} reviewed quote(s) are ready.</p><button type="button" disabled={saving} onClick={() => void save()}>{saving ? "Saving…" : "Save quote pack"}</button><p role="status" aria-live="polite">{message}</p></section>}
     </main>
   );
 }
