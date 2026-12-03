@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mockQuestions } from "../lib/game/mock-data";
 import { createTeacherRoomState, teacherRoomReducer, toPublicRoomState } from "../lib/classroom/room-state";
-import { createStudentRoomState, studentRoomReducer } from "../lib/classroom/student-state";
+import { createStudentRoomState, scoredAnswerResult, studentRoomReducer } from "../lib/classroom/student-state";
 
 const alice = { id: "alice", nickname: "Alice", token: "🏎️", score: 0, streak: 0, joinedAt: 1, connected: true };
 
@@ -56,5 +56,46 @@ describe("student local room state", () => {
     state = studentRoomReducer(state, { type: "set_confidence", confidence: 1 });
     expect(state.locked).toBe(true);
     expect(state.confidence).toBe(10);
+  });
+
+  it("keeps a locked answer locked when another open-question snapshot arrives", () => {
+    let state = createStudentRoomState("alice", "Alice", "🏎️");
+    let teacherState = createTeacherRoomState("123456", mockQuestions, 1);
+    teacherState = teacherRoomReducer(teacherState, { type: "student_joined", participant: alice });
+    teacherState = teacherRoomReducer(teacherState, { type: "start_question" });
+    const openSnapshot = toPublicRoomState(teacherState);
+    state = studentRoomReducer(state, { type: "room_state", room: openSnapshot });
+    state = studentRoomReducer(state, { type: "select_answer", answer: mockQuestions[0].correctAnswer });
+    state = studentRoomReducer(state, { type: "set_confidence", confidence: 10 });
+    state = studentRoomReducer(state, { type: "lock_answer" });
+    state = studentRoomReducer(state, { type: "room_state", room: openSnapshot });
+    state = studentRoomReducer(state, { type: "select_answer", answer: "Mulan" });
+    state = studentRoomReducer(state, { type: "set_confidence", confidence: 1 });
+    expect(state.locked).toBe(true);
+    expect(state.selectedAnswer).toBe(mockQuestions[0].correctAnswer);
+    expect(state.confidence).toBe(10);
+    expect(state.submittedAnswer).toBe(mockQuestions[0].correctAnswer);
+
+    teacherState = teacherRoomReducer(teacherState, {
+      type: "submit_answer",
+      submission: { participantId: "alice", answer: mockQuestions[0].correctAnswer, confidence: 10, submittedAt: 2 }
+    });
+    teacherState = teacherRoomReducer(teacherState, { type: "reveal_answer" });
+    state = studentRoomReducer(state, { type: "room_state", room: toPublicRoomState(teacherState) });
+    expect(scoredAnswerResult(state)).toBe("correct");
+    expect(state.room?.reveal?.pointsByParticipant.alice).toBe(2000);
+  });
+
+  it("restores the scored answer after a refresh on the same round", () => {
+    let teacherState = createTeacherRoomState("123456", mockQuestions, 1);
+    teacherState = teacherRoomReducer(teacherState, { type: "student_joined", participant: alice });
+    teacherState = teacherRoomReducer(teacherState, { type: "start_question" });
+    teacherState = teacherRoomReducer(teacherState, { type: "submit_answer", submission: { participantId: "alice", answer: mockQuestions[0].correctAnswer, confidence: 10, submittedAt: 2 } });
+    teacherState = teacherRoomReducer(teacherState, { type: "reveal_answer" });
+    let state = createStudentRoomState("alice", "Alice", "🏎️");
+    state = studentRoomReducer(state, { type: "room_state", room: toPublicRoomState(teacherState) });
+    state = studentRoomReducer(state, { type: "recall_submission", answer: mockQuestions[0].correctAnswer, confidence: 10, roundIndex: 0 });
+    expect(scoredAnswerResult(state)).toBe("correct");
+    expect(state.room?.reveal?.pointsByParticipant.alice).toBe(2000);
   });
 });

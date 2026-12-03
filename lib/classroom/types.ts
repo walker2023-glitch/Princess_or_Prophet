@@ -2,6 +2,14 @@ import type { MockQuestion } from "../game/types";
 
 export type RoomPhase = "lobby" | "question_open" | "answer_lock" | "reveal" | "leaderboard" | "finished";
 
+export type LocalRoomSettings = {
+  timeLimitSeconds: number;
+  confidenceEnabled: boolean;
+  catchupPowerupsEnabled: boolean;
+  leaderboardVisible: boolean;
+  shuffled: boolean;
+};
+
 export type RoomParticipant = {
   id: string;
   nickname: string;
@@ -41,6 +49,9 @@ export type TeacherRoomState = {
   participants: RoomParticipant[];
   submissions: RoomSubmission[];
   reveal: RoomReveal | null;
+  settings: LocalRoomSettings;
+  questionStartedAt: number | null;
+  joinTokens: Record<string, string>;
 };
 
 export type PublicRoomState = {
@@ -51,13 +62,17 @@ export type PublicRoomState = {
   question: PublicQuestion | null;
   participants: RoomParticipant[];
   reveal: RoomReveal | null;
+  settings: LocalRoomSettings;
+  questionStartedAt: number | null;
 };
 
+export type RoomRole = "teacher" | "student";
+
 export type RoomMessage =
-  | { type: "room_request"; roomCode: string; participant: Omit<RoomParticipant, "score" | "streak" | "joinedAt" | "connected"> }
+  | { type: "room_request"; roomCode: string; joinToken: string; participant: Omit<RoomParticipant, "score" | "streak" | "joinedAt" | "connected"> }
   | { type: "student_joined"; roomCode: string; participant: RoomParticipant }
   | { type: "student_left"; roomCode: string; participantId: string }
-  | { type: "submit_answer"; roomCode: string; participantId: string; answer: string; confidence: number }
+  | { type: "submit_answer"; roomCode: string; participantId: string; answer: string; confidence: number; joinToken: string }
   | { type: "room_state_updated"; roomCode: string; state: PublicRoomState };
 
 export type RoomTransport = {

@@ -46,6 +46,12 @@ When backend setup is unavailable, the teacher can open the local control room, 
 
 In local demo mode, students enter the room code at `/classroom/student`, join with a temporary nickname, and receive room updates through the local browser transport. The student payload must omit the answer key until the reveal phase.
 
+### Offline quote-pack workflow
+
+In demo mode, teachers can save quote packs to the current browser, reopen and edit question variations, duplicate or delete packs, and import/export JSON or CSV. Imported and edited questions are visibly unreviewed until the teacher checks them again. A local room requires a selected pack with enough reviewed questions, unless the teacher explicitly chooses the labeled demo-question set.
+
+T-007 allows a pack to contain multiple quotes. The teacher can add another quote during authoring, select individual quotes during review, and use reviewed questions across the pack in a local room. The local teacher setup also exposes time limit, confidence, catch-up, leaderboard, and shuffle settings. Simulated students are visibly marked as development-only.
+
 ## Timing rules
 
 - Help power-ups may be reserved before the question and activated before answer lock.

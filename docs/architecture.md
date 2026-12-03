@@ -56,9 +56,19 @@ Each event should include a game identifier, question identifier when relevant, 
 
 Before an external realtime provider is configured, T-005A uses a provider-neutral room transport interface with a `BroadcastChannel` implementation. The teacher tab acts as the authoritative room coordinator for the local simulation. Students receive public room snapshots and send answer submissions back through the transport.
 
-The local transport is explicitly development-only. It works only between compatible tabs or windows on the same origin and browser profile. It is not secure internet multiplayer, does not provide authentication, and must not be used to protect answer keys or teacher-owned data. A future Supabase Realtime transport should implement the same message boundary while moving authority and validation to a server-side boundary.
+The local transport is the fallback when Supabase env vars are absent. It works only between compatible tabs or windows on the same origin and browser profile. It is not secure internet multiplayer.
+
+When `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are set, the same `RoomTransport` interface is implemented with two private Supabase Realtime broadcast channels. The teacher tab remains authoritative and still publishes `toPublicRoomState` snapshots, so the answer key is not in the payload before reveal. `classroom-room:{code}:state` carries snapshots. `classroom-room:{code}:actions` carries joins and answers. Joining a private channel requires a SELECT policy, so students subscribe only to the state topic. They send joins and answers with `httpSend` on an unsubscribed private actions channel, which checks INSERT and does not let them read other answers. Authenticated Realtime access requires a row in `public.classroom_teachers`. A refreshed teacher restores the full room, including the answer key, from that browser's localStorage. A refreshed student reuses the participant id and join token stored in that browser. See README, "Supabase setup for the playtest".
 
 ## Scoring
+
+## Offline teacher content
+
+When Supabase is unavailable, the browser repository stores complete quote-pack records under a localStorage key. The record includes the teacher-entered quote and generated question variations. `questionsFromLocalQuotePack` converts only reviewed variations into local game questions. Imported JSON and CSV content starts as draft/unreviewed content and cannot enter a local room until the teacher reviews it.
+
+Local quote packs are development data, not secure persistence. A future Supabase repository should preserve the same repository-level operations without treating localStorage as an authorization boundary.
+
+T-007 stores a pack as multiple `LocalQuoteEntry` records. The adapter flattens reviewed drafts across entries into a game question list. Legacy T-006 records with one `quote` and `drafts` pair are normalized into a one-entry `quotes` array when read. Local room settings travel with the public snapshot for display; the countdown is a rehearsal convenience, not a trusted timing authority.
 
 The server calculates:
 

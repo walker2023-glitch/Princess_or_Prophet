@@ -10,6 +10,10 @@ export function isSupabaseConfigured(): boolean {
   );
 }
 
+export function isTeacherSignupAllowed(env: Record<string, string | undefined> = process.env): boolean {
+  return env.NEXT_PUBLIC_ALLOW_TEACHER_SIGNUP === "true";
+}
+
 export function getSupabaseBrowserClient(): SupabaseClient<Database> | null {
   if (!isSupabaseConfigured()) return null;
 
