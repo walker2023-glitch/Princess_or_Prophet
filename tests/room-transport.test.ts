@@ -20,7 +20,8 @@ function memoryStore() {
 }
 
 function fakeChannels() {
-  const sent: Array<{ name: string; event: string; payload: unknown }> = [];
+  const sent: Array<{ name: string; event: string; payload: unknown; via: "socket" | "http" }> = [];
+  const subscribed: string[] = [];
   const channels = new Map<string, Array<{ emit: (event: string, payload: unknown) => void }>>();
   function open(name: string): RoomChannel {
     const handlers = new Map<string, (message: { payload: unknown }) => void>();
@@ -30,11 +31,16 @@ function fakeChannels() {
         return channel;
       },
       subscribe(callback) {
+        subscribed.push(name);
         callback("SUBSCRIBED");
         return channel;
       },
       async send(message) {
-        sent.push({ name, event: message.event, payload: message.payload });
+        sent.push({ name, event: message.event, payload: message.payload, via: "socket" });
+      },
+      async httpSend(event, payload) {
+        sent.push({ name, event, payload, via: "http" });
+        return { success: true };
       },
       async unsubscribe() {}
     };
@@ -45,7 +51,7 @@ function fakeChannels() {
   function emit(name: string, event: string, payload: unknown) {
     channels.get(name)?.forEach((channel) => channel.emit(event, payload));
   }
-  return { open, sent, emit };
+  return { open, sent, emit, subscribed };
 }
 
 describe("teacher room recovery", () => {
@@ -118,10 +124,12 @@ describe("supabase room transport", () => {
 
     teacher.send({ type: "room_state_updated", roomCode: "123456", state: toPublicRoomState(createTeacherRoomState("123456", mockQuestions, 1)) });
     student.send({ type: "submit_answer", roomCode: "123456", participantId: "student-1", answer: "Prophet", confidence: 4, joinToken: "student-token" });
-    expect(channels.sent.map((entry) => [entry.name, entry.event])).toEqual([
-      [stateChannelName("123456"), "room_state_updated"],
-      [actionChannelName("123456"), "submit_answer"]
+    expect(channels.sent.map((entry) => [entry.name, entry.event, entry.via])).toEqual([
+      [stateChannelName("123456"), "room_state_updated", "socket"],
+      [actionChannelName("123456"), "submit_answer", "http"]
     ]);
+    expect(channels.subscribed.filter((name) => name === actionChannelName("123456"))).toHaveLength(1);
+    expect(channels.subscribed.filter((name) => name === stateChannelName("123456"))).toHaveLength(2);
 
     channels.emit(stateChannelName("123456"), "room_state_updated", {
       type: "submit_answer",

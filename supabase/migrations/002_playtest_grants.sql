@@ -18,8 +18,8 @@ grant select, insert, update, delete on table public.games to authenticated;
 -- Do not ALTER realtime.messages; the hosted project already owns that table and its RLS.
 -- Students use the anon key. Teachers use an authenticated session.
 -- Anon may read state snapshots and send joins/answers. Anon may not publish snapshots
--- and may not read other students' answers. Any signed-in user of this project can
--- publish snapshots; the classroom has one teacher account.
+-- and may not read other students' answers. 003_classroom_teachers.sql then limits the
+-- authenticated policies to rows in public.classroom_teachers. Run that file too.
 
 drop policy if exists classroom_anon_read_state on realtime.messages;
 create policy classroom_anon_read_state

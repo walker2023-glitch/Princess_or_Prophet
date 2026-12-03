@@ -13,6 +13,7 @@ export type RoomChannel = {
   on(type: "broadcast", filter: { event: string }, callback: (message: { payload: unknown }) => void): RoomChannel;
   subscribe(callback: (status: string, error?: Error) => void): RoomChannel;
   send(message: { type: "broadcast"; event: string; payload: unknown }): Promise<unknown>;
+  httpSend?(event: string, payload: unknown): Promise<{ success: boolean; status?: number; error?: string }>;
   unsubscribe(): Promise<unknown>;
 };
 
@@ -48,12 +49,21 @@ export class SupabaseRoomTransport implements RoomTransport {
   async connect(roomCode: string, _participantId: string): Promise<void> {
     this.disconnect();
     this.roomCode = roomCode;
-    this.stateChannel = this.openChannel(stateChannelName(roomCode));
-    this.actionChannel = this.openChannel(actionChannelName(roomCode));
-    const incoming = this.role === "teacher" ? teacherEvents : studentEvents;
-    const incomingChannel = this.role === "teacher" ? this.actionChannel : this.stateChannel;
-    incoming.forEach((event) => incomingChannel.on("broadcast", { event }, (message) => this.deliver(message.payload)));
-    await Promise.all([waitUntilSubscribed(this.stateChannel), waitUntilSubscribed(this.actionChannel)]);
+    const stateChannel = this.openChannel(stateChannelName(roomCode));
+    const actionChannel = this.openChannel(actionChannelName(roomCode));
+    this.stateChannel = stateChannel;
+    this.actionChannel = actionChannel;
+    if (this.role === "teacher") {
+      teacherEvents.forEach((event) => actionChannel.on("broadcast", { event }, (message) => this.deliver(message.payload)));
+      await Promise.all([waitUntilSubscribed(stateChannel), waitUntilSubscribed(actionChannel)]);
+      return;
+    }
+
+    // Joining a private channel requires a SELECT policy. Anon has no SELECT on the
+    // actions topic, so students must not subscribe to it. They send with httpSend,
+    // which checks the INSERT policy and does not deliver other students' messages.
+    studentEvents.forEach((event) => stateChannel.on("broadcast", { event }, (message) => this.deliver(message.payload)));
+    await waitUntilSubscribed(stateChannel);
   }
 
   disconnect(): void {
@@ -67,6 +77,12 @@ export class SupabaseRoomTransport implements RoomTransport {
   send(message: RoomMessage): void {
     const parsed = parseRoomMessage(message);
     if (!parsed || parsed.roomCode !== this.roomCode) return;
+    if (parsed.type !== "room_state_updated" && this.role === "student") {
+      const channel = this.actionChannel;
+      if (!channel?.httpSend) return;
+      void channel.httpSend(parsed.type, parsed).catch(() => undefined);
+      return;
+    }
     const channel = parsed.type === "room_state_updated" ? this.stateChannel : this.actionChannel;
     void channel?.send({ type: "broadcast", event: parsed.type, payload: parsed });
   }
